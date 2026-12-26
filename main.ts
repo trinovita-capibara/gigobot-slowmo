@@ -114,9 +114,73 @@ function updateMotionTick(): void {
 // Catatan: jangan gunakan blok music.* karena Port D memakai P0 untuk arah motor.
 writeMotorsIfChanged({ speed: 0, direction: 0 }, { speed: 0, direction: 0 })
 pins.servoWritePin(GATE_PIN, gate.getAngle())
+bluetooth.startUartService()
 basic.showIcon(IconNames.SmallDiamond)
 
-// === BLUETOOTH & GAMEPAD (MES_DPAD_CONTROLLER_ID) ===
+// === BLUETOOTH & GAMEPAD (BLE UART + MES_DPAD_CONTROLLER_ID) ===
+function handleUartCommand(raw: string): void {
+    const cmd = normalizeUartCommand(raw)
+    if (cmd.length == 0) {
+        return
+    }
+    if (cmd == "UP" || cmd == "F" || cmd == "FWD" || cmd == "FORWARD") {
+        selfTestRunning = false
+        selfTestTicksRemaining = 0
+        activeMove = MOVE_FORWARD
+        applyDriveMove(MOVE_FORWARD)
+        basic.showArrow(ArrowNames.North)
+        bluetooth.uartWriteLine("OK:" + cmd)
+    } else if (cmd == "DOWN" || cmd == "BACK" || cmd == "BACKWARD" || cmd == "REV") {
+        selfTestRunning = false
+        selfTestTicksRemaining = 0
+        activeMove = MOVE_BACKWARD
+        applyDriveMove(MOVE_BACKWARD)
+        basic.showArrow(ArrowNames.South)
+        bluetooth.uartWriteLine("OK:" + cmd)
+    } else if (cmd == "LEFT") {
+        selfTestRunning = false
+        selfTestTicksRemaining = 0
+        activeMove = MOVE_LEFT
+        applyDriveMove(MOVE_LEFT)
+        basic.showArrow(ArrowNames.West)
+        bluetooth.uartWriteLine("OK:" + cmd)
+    } else if (cmd == "RIGHT") {
+        selfTestRunning = false
+        selfTestTicksRemaining = 0
+        activeMove = MOVE_RIGHT
+        applyDriveMove(MOVE_RIGHT)
+        basic.showArrow(ArrowNames.East)
+        bluetooth.uartWriteLine("OK:" + cmd)
+    } else if (cmd == "STOP" || cmd == "S" || cmd == "0" || cmd == "RELEASE") {
+        stopDrive()
+        basic.showIcon(IconNames.Yes)
+        bluetooth.uartWriteLine("OK:" + cmd)
+    } else if (cmd == "A" || cmd == "L" || cmd == "OPEN") {
+        gate.open()
+        bluetooth.uartWriteLine("OK:" + cmd)
+    } else if (cmd == "B" || cmd == "R" || cmd == "CLOSE") {
+        gate.close()
+        bluetooth.uartWriteLine("OK:" + cmd)
+    } else if (cmd == "C" || cmd == "SPEED") {
+        creepMode = !creepMode
+        if (activeMove == MOVE_FORWARD || activeMove == MOVE_BACKWARD) {
+            applyDriveMove(activeMove)
+        }
+        basic.showIcon(creepMode ? IconNames.SmallDiamond : IconNames.Diamond)
+        bluetooth.uartWriteLine("OK:" + cmd)
+    } else if (cmd == "D") {
+        stopDrive()
+        basic.showIcon(IconNames.Target)
+        bluetooth.uartWriteLine("OK:" + cmd)
+    } else {
+        bluetooth.uartWriteLine("UNK:" + cmd)
+    }
+}
+
+bluetooth.onUartDataReceived(serial.delimiters(Delimiters.NewLine), function () {
+    const raw = bluetooth.uartReadUntil(serial.delimiters(Delimiters.NewLine))
+    handleUartCommand(raw)
+})
 bluetooth.onBluetoothConnected(function () {
     basic.showIcon(IconNames.Yes)
 })

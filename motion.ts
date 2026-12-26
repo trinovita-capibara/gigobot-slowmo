@@ -184,3 +184,18 @@ class ServoGate {
         return { angle: this.currentAngle, changed: true }
     }
 }
+
+function normalizeUartCommand(raw: string): string {
+    let out = ""
+    for (let i = 0; i < raw.length; i++) {
+        let code = raw.charCodeAt(i)
+        if (code <= 32 || code == 35) {
+            continue
+        }
+        if (code >= 97 && code <= 122) {
+            code = code - 32
+        }
+        out += String.fromCharCode(code)
+    }
+    return out
+}

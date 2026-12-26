@@ -11,7 +11,7 @@ function loadMotionModule() {
     const jsSource = stripTypeScriptTypes(tsSource);
     const context = vm.createContext({ Math });
     vm.runInContext(
-        `${jsSource}\n;this.__exports = { clampNumber, smoothstep, mapToMotorCommand, WheelRamp, ServoGate };`,
+        `${jsSource}\n;this.__exports = { clampNumber, smoothstep, mapToMotorCommand, normalizeUartCommand, WheelRamp, ServoGate };`,
         context,
         { filename: "motion.ts" }
     );
@@ -194,5 +194,26 @@ describe("ServoGate", () => {
         assert.deepEqual({ ...gate.step() }, { angle: 87, changed: true });
         assert.deepEqual({ ...gate.step() }, { angle: 90, changed: true });
         assert.deepEqual({ ...gate.step() }, { angle: 90, changed: false });
+    });
+});
+
+describe("normalizeUartCommand", () => {
+    it("strips whitespace, CR/LF, tabs, and # delimiters", () => {
+        const { normalizeUartCommand } = loadMotionModule();
+        assert.equal(normalizeUartCommand(" up\r\n"), "UP");
+        assert.equal(normalizeUartCommand("stop#"), "STOP");
+        assert.equal(normalizeUartCommand("\t right \r"), "RIGHT");
+    });
+
+    it("uppercases mixed-case ASCII commands", () => {
+        const { normalizeUartCommand } = loadMotionModule();
+        assert.equal(normalizeUartCommand("Left"), "LEFT");
+        assert.equal(normalizeUartCommand("down"), "DOWN");
+    });
+
+    it("returns empty string for empty or whitespace-only input", () => {
+        const { normalizeUartCommand } = loadMotionModule();
+        assert.equal(normalizeUartCommand(""), "");
+        assert.equal(normalizeUartCommand(" \r\n\t# "), "");
     });
 });

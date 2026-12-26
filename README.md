@@ -28,9 +28,27 @@ Dilengkapi:
 5. Pastikan ekstensi `bluetooth` dan `RoboticsWorkshop` termuat otomatis dari `pxt.json`, dan pengaturan Bluetooth berada di **No Pairing Required**.
 6. Hubungkan micro:bit **`tevog`** lewat USB (atau WebUSB), lalu klik **Download**.
 
-## Kontrol Remote Bluetooth Android (BLE Gamepad)
+## Kontrol Remote Bluetooth Android
 
-Gunakan aplikasi Android yang mendukung protokol BLE Gamepad micro:bit (`MES_DPAD_CONTROLLER_ID`), misalnya **Micro:bit Blue**, **Bitty Controller**, atau **Kitronik Move**.
+Mendukung **2 protokol sekaligus**:
+
+### 1. Gamepad for micro:bit (JM Digital Lab — BLE UART, *Direkomendasikan*)
+Aplikasi **Gamepad for micro:bit** (JM Digital Lab) mengirim perintah teks UTF-8 berakhiran *newline* (`\n`) lewat layanan **BLE UART**. Setiap perintah yang diterima akan dibalas (`OK:<CMD>` atau `UNK:<CMD>`) agar terlihat di panel **UART LOG** aplikasi.
+
+| Tombol Aplikasi | Perintah UART | Aksi |
+| --- | --- | --- |
+| D-Pad Atas | `UP` (`F` / `FWD` / `FORWARD`) | Maju pelan (*ease-in*) |
+| D-Pad Bawah | `DOWN` (`BACK` / `BACKWARD` / `REV`) | Mundur pelan (*ease-in*) |
+| D-Pad Kiri | `LEFT` | Belok kiri lembut |
+| D-Pad Kanan | `RIGHT` | Belok kanan lembut |
+| Lepas D-Pad | `STOP` (`S` / `0` / `RELEASE`) | Berhenti halus (*ease-out* ke `0`) |
+| Tombol `A` / `L` | `A` / `L` (`OPEN`) | Buka palang servo (`90°`) |
+| Tombol `B` / `R` | `B` / `R` (`CLOSE`) | Tutup palang servo (`10°`) |
+| Tombol `C` | `C` (`SPEED`) | Ganti mode kecepatan (**Pelan** `40` ↔ **Ultra-Pelan** `25`) |
+| Tombol `D` | `D` | Stop halus (*ease-out* ke `0`) |
+
+### 2. Aplikasi BLE Gamepad Event Service (`MES_DPAD_CONTROLLER_ID`)
+Tetap didukung untuk aplikasi seperti **Micro:bit Blue**, **Bitty Controller**, atau **Kitronik Move**:
 
 | Tombol Gamepad | Event | Aksi |
 | --- | --- | --- |

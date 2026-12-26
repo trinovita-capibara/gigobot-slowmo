@@ -16,10 +16,16 @@ function createHarness() {
     let btDisconnectedHandler = null;
     let foreverHandler = null;
     let currentEventValue = 0;
+    let uartStarted = false;
+    let uartHandler = null;
+    let uartDelim = null;
+    const uartQueue = [];
+    const uartWrites = [];
 
     const MotorChannel = { MotorA: 1, MotorB: 2, MotorC: 3, MotorD: 4 };
     const AnalogPin = { P0: 0, P1: 1, P2: 2, P8: 8, P13: 13, P14: 14, P15: 15, P16: 16 };
     const Button = { A: 1, B: 2, AB: 3 };
+    const Delimiters = { NewLine: 1 };
     const IconNames = {
         Yes: "Yes",
         No: "No",
@@ -61,10 +67,16 @@ function createHarness() {
         MotorChannel,
         AnalogPin,
         Button,
+        Delimiters,
         IconNames,
         ArrowNames,
         EventBusSource,
         EventBusValue,
+        serial: {
+            delimiters(d) {
+                return d === 1 ? "\n" : "";
+            }
+        },
         RoboticsWorkshop: {
             DDMmotor2(channel, speed, direction) {
                 motorCalls.push({ channel, speed, direction });
@@ -88,6 +100,19 @@ function createHarness() {
             }
         },
         bluetooth: {
+            startUartService() {
+                uartStarted = true;
+            },
+            onUartDataReceived(delim, handler) {
+                uartDelim = delim;
+                uartHandler = handler;
+            },
+            uartReadUntil() {
+                return uartQueue.length > 0 ? uartQueue.shift() : "";
+            },
+            uartWriteLine(text) {
+                uartWrites.push(text);
+            },
             onBluetoothConnected(fn) {
                 btConnectedHandler = fn;
             },
@@ -130,6 +155,12 @@ function createHarness() {
         }
     }
 
+    function sendUart(line) {
+        assert.ok(typeof uartHandler === "function", "expected bluetooth.onUartDataReceived handler to be registered");
+        uartQueue.push(line);
+        uartHandler();
+    }
+
     function lastMotor(channel) {
         for (let i = motorCalls.length - 1; i >= 0; i--) {
             if (motorCalls[i].channel === channel) return motorCalls[i];
@@ -152,8 +183,12 @@ function createHarness() {
         servoCalls,
         iconCalls,
         arrowCalls,
+        uartWrites,
+        isUartStarted: () => uartStarted,
+        getUartDelim: () => uartDelim,
         tick,
         sendDpad,
+        sendUart,
         lastMotor,
         lastServo,
         connectBt: () => btConnectedHandler && btConnectedHandler(),
@@ -301,5 +336,116 @@ describe("robot controller", () => {
         h.tick(90);
         assert.equal(h.lastMotor(h.MotorChannel.MotorC).speed, 0, "expected self-test to ease back to 0");
         assert.equal(h.lastMotor(h.MotorChannel.MotorD).speed, 0);
+    });
+});
+
+describe("BLE UART gamepad controller", () => {
+    it("starts UART service and listens on newline delimiter at startup", () => {
+        const h = createHarness();
+        assert.equal(h.isUartStarted(), true);
+        assert.equal(h.getUartDelim(), "\n");
+    });
+
+    it("drives forward on UP\\r, replies OK:UP, and eases to 0 on STOP\\r", () => {
+        const h = createHarness();
+        h.connectBt();
+        h.sendUart("UP\r");
+        h.tick(35);
+
+        const leftFwd = h.lastMotor(h.MotorChannel.MotorC);
+        const rightFwd = h.lastMotor(h.MotorChannel.MotorD);
+        assert.equal(leftFwd.direction, 1);
+        assert.equal(rightFwd.direction, 0);
+        assert.ok(leftFwd.speed > 40 && leftFwd.speed < 60);
+        assert.equal(h.uartWrites[h.uartWrites.length - 1], "OK:UP");
+
+        h.sendUart("STOP\r");
+        h.tick(10);
+        assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0, "expected ease-out on STOP");
+        h.tick(40);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorC).speed, 0);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorD).speed, 0);
+        assert.equal(h.uartWrites[h.uartWrites.length - 1], "OK:STOP");
+    });
+
+    it("handles DOWN, LEFT, and RIGHT commands smoothly", () => {
+        const h = createHarness();
+        h.sendUart("DOWN");
+        h.tick(35);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorC).direction, 0);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorD).direction, 1);
+        assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0);
+
+        h.sendUart("STOP");
+        h.tick(50);
+
+        h.sendUart("LEFT");
+        h.tick(35);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorC).direction, 0);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorD).direction, 0);
+        assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0);
+
+        h.sendUart("STOP");
+        h.tick(50);
+
+        h.sendUart("RIGHT");
+        h.tick(35);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorC).direction, 1);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorD).direction, 1);
+        assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0);
+    });
+
+    it("handles A/L open gate, B/R close gate, C creep toggle, and D soft-stop", () => {
+        const h = createHarness();
+        h.sendUart("B");
+        h.tick(40);
+        assert.equal(h.lastServo().angle, 10);
+        assert.equal(h.uartWrites[h.uartWrites.length - 1], "OK:B");
+
+        h.sendUart("A");
+        h.tick(40);
+        assert.equal(h.lastServo().angle, 90);
+        assert.equal(h.uartWrites[h.uartWrites.length - 1], "OK:A");
+
+        h.sendUart("R");
+        h.tick(40);
+        assert.equal(h.lastServo().angle, 10);
+
+        h.sendUart("L");
+        h.tick(40);
+        assert.equal(h.lastServo().angle, 90);
+
+        h.sendUart("UP");
+        h.tick(35);
+        const normalSpeed = h.lastMotor(h.MotorChannel.MotorC).speed;
+        h.sendUart("C");
+        h.tick(45);
+        const creepSpeed = h.lastMotor(h.MotorChannel.MotorC).speed;
+        assert.ok(creepSpeed > 0 && creepSpeed < normalSpeed);
+        assert.equal(h.uartWrites[h.uartWrites.length - 1], "OK:C");
+
+        h.sendUart("D");
+        h.tick(5);
+        assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0);
+        h.tick(45);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorC).speed, 0);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorD).speed, 0);
+        assert.equal(h.uartWrites[h.uartWrites.length - 1], "OK:D");
+    });
+
+    it("replies UNK for unrecognized commands without altering drive state and ignores blank lines", () => {
+        const h = createHarness();
+        h.sendUart("UP");
+        h.tick(35);
+        const beforeSpeed = h.lastMotor(h.MotorChannel.MotorC).speed;
+        const writesBeforeBlank = h.uartWrites.length;
+
+        h.sendUart(" \r");
+        assert.equal(h.uartWrites.length, writesBeforeBlank);
+
+        h.sendUart("XYZ");
+        assert.equal(h.uartWrites[h.uartWrites.length - 1], "UNK:XYZ");
+        h.tick(5);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorC).speed, beforeSpeed);
     });
 });
