@@ -1,3 +1,83 @@
+# gigobot-slowmo
+
+Program **MakeCode JavaScript (TypeScript)** untuk robot **Gigo Toys seri 1409L** (`1409-W85-A` + BBC micro:bit v2 `tevog`) untuk lomba **R4M Basic** (memindahkan blok pohon dan jamur agar tetap tegak).
+
+Dilengkapi:
+- **Gerak roda ease-in / ease-out (smoothstep S-curve)** pada loop `50 Hz` (`20 ms`) sehingga robot mulai melaju, berbelok, berbalik arah, maupun berhenti tanpa hentakan.
+- **Proteksi balik arah** — saat pindah dari maju ke mundur (atau sebaliknya), kecepatan turun mulus ke `0` terlebih dahulu.
+- **Palang servo bertahap** di `GPIO1` (`P1`) agar membuka/menutup penahan blok tanpa menghentak.
+- **Remote Bluetooth Gamepad (`MES_DPAD_CONTROLLER_ID`)** dari HP Android (mode *No Pairing Required*).
+- **Failsafe otomatis** — berhenti halus (*ease-out* ke `0`) jika koneksi Bluetooth terputus.
+
+## Wiring Hardware (`1409-W85-A`)
+
+| Komponen | Port Kontroler | Pin micro:bit | Keterangan |
+| --- | --- | --- | --- |
+| Motor roda kiri (`1409-0207B`) | **Port C** | `P14` (PWM), `P15` (arah) | `MotorChannel.MotorC` |
+| Motor roda kanan (`1409-0207B`) | **Port D** | `P16` (PWM), `P0` (arah) | `MotorChannel.MotorD` (`INVERT_RIGHT = true`) |
+| Servo palang biru (SG90 180°) | **GPIO1** | `P1` | `AnalogPin.P1` (Port A tidak dipakai) |
+
+> **Penting:** Jangan tambahkan blok suara (`music.*`) karena **Port D** menggunakan pin **`P0`** sebagai jalur arah motor.
+
+## Build & Flash lewat MakeCode
+
+1. Push perubahan repo ini ke GitHub (atau buka langsung di MakeCode).
+2. Buka [https://makecode.microbit.org/](https://makecode.microbit.org/).
+3. Klik **Import** → **Import URL**.
+4. Tempel **https://github.com/trinovita-capibara/gigobot-slowmo** lalu klik **Import**.
+5. Pastikan ekstensi `bluetooth` dan `RoboticsWorkshop` termuat otomatis dari `pxt.json`, dan pengaturan Bluetooth berada di **No Pairing Required**.
+6. Hubungkan micro:bit **`tevog`** lewat USB (atau WebUSB), lalu klik **Download**.
+
+## Kontrol Remote Bluetooth Android (BLE Gamepad)
+
+Gunakan aplikasi Android yang mendukung protokol BLE Gamepad micro:bit (`MES_DPAD_CONTROLLER_ID`), misalnya **Micro:bit Blue**, **Bitty Controller**, atau **Kitronik Move**.
+
+| Tombol Gamepad | Event | Aksi |
+| --- | --- | --- |
+| D-Pad Atas (`A`) | Tahan / Lepas | Maju pelan (*ease-in* / *ease-out*) |
+| D-Pad Bawah (`B`) | Tahan / Lepas | Mundur pelan (*ease-in* / *ease-out*) |
+| D-Pad Kiri (`C`) | Tahan / Lepas | Belok kiri lembut |
+| D-Pad Kanan (`D`) | Tahan / Lepas | Belok kanan lembut |
+| Tombol `1` | Tekan | Buka palang servo (`90°`) |
+| Tombol `2` | Tekan | Tutup palang servo (`10°`) |
+| Tombol `3` | Tekan | Ganti mode kecepatan (**Pelan** `40` ↔ **Ultra-Pelan** `25`) |
+| Tombol `4` | Tekan | Stop halus (*ease-out* ke `0`) |
+
+### Indikator LED 5×5 micro:bit
+- **Wajik kecil** saat nyala: siap / belum terkoneksi.
+- **Centang (`✓`)**: Bluetooth tersambung.
+- **Silang (`✗`)**: Bluetooth terputus (failsafe aktif).
+- **Panah (`↑ ↓ ← →`)**: arah gerak aktif.
+- **Wajik kecil / besar** setelah tombol `3`: mode Ultra-Pelan / Pelan.
+- **Target** setelah tombol `4`: stop halus.
+
+## Tes Cepat di Robot (Tanpa HP)
+
+- **Tombol fisik A**: buka/tutup palang servo (`P1`) untuk kalibrasi sudut.
+- **Tombol fisik B**: uji jalan maju pelan otomatis (ease-in → tahan ~`0,9` detik → ease-out berhenti). Tekan B lagi untuk membatalkan.
+
+## Tuning Cepat Saat Uji Lapangan
+
+Semua konstanta ada di bagian atas [main.ts](main.ts):
+
+| Konstanta | Default | Fungsi |
+| --- | --- | --- |
+| `INVERT_LEFT` / `INVERT_RIGHT` | `false` / `true` | Balik arah putar roda jika maju malah mundur |
+| `NORMAL_SPEED` | `40` | Kecepatan jelajah normal (`0–100`) |
+| `CREEP_SPEED` | `25` | Kecepatan mode ultra-pelan saat membawa blok |
+| `TURN_SPEED` | `26` | Kecepatan belok di tempat |
+| `MIN_MOTOR_SPEED` | `12` | Kompensasi *deadzone* gearbox (`0` = nonaktif) |
+| `ACCEL_MS` / `DECEL_MS` | `650` / `750` | Durasi *ease-in* dan *ease-out* (ms) |
+| `GATE_OPEN_ANGLE` / `GATE_CLOSE_ANGLE` | `90` / `10` | Sudut buka/tutup servo palang (`0–180°`) |
+| `GATE_STEP_DEG` | `3` | Besar langkah sudut servo per `20 ms` |
+
+## Verifikasi Lokal (Unit Test)
+
+```bash
+node --test tests/*.test.mjs
+```
+
+---
 
 > Open this page at [https://trinovita-capibara.github.io/gigobot-slowmo/](https://trinovita-capibara.github.io/gigobot-slowmo/)
 
