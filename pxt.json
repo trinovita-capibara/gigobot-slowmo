@@ -1,16 +1,16 @@
 {
     "name": "gigobot-slow",
-    "description": "",
+    "description": "Gigo 1409L micro:bit robot controller with smooth ease-in/ease-out wheel drive, servo gate, and Bluetooth gamepad control for R4M Basic.",
     "dependencies": {
         "core": "*",
-        "radio": "*",
-        "microphone": "*"
+        "microphone": "*",
+        "bluetooth": "*",
+        "RoboticsWorkshop": "github:gigotoys/RoboticsWorkshop#main"
     },
     "files": [
-        "main.blocks",
+        "motion.ts",
         "main.ts",
-        "README.md",
-        "main.py"
+        "README.md"
     ],
     "testFiles": [
         "test.ts"
@@ -22,5 +22,18 @@
     "supportedTargets": [
         "microbit"
     ],
-    "preferredEditor": "pyprj"
+    "preferredEditor": "tsprj",
+    "yotta": {
+        "config": {
+            "microbit-dal": {
+                "bluetooth": {
+                    "enabled": 1,
+                    "open": 1,
+                    "pairing_mode": 0,
+                    "whitelist": 0,
+                    "event_service": 1
+                }
+            }
+        }
+    }
 }
