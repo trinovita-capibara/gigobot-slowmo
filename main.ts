@@ -6,10 +6,10 @@ const INVERT_RIGHT = true          // Roda kanan terpasang berlawanan arah fisik
 
 const NORMAL_SPEED = 40            // Kecepatan jelajah pelan (0-100)
 const CREEP_SPEED = 25             // Mode ultra-pelan saat bawa blok jamur/pohon
-const TURN_SPEED = 26              // Kecepatan belok lembut
-const TURN_90_LEFT_MS = 900        // Durasi aktif belok kiri 90° sebelum ease-out (kalibrasi di lantai)
-const TURN_90_RIGHT_MS = 900       // Durasi aktif belok kanan 90° sebelum ease-out (kalibrasi di lantai)
-const MIN_MOTOR_SPEED = 12         // Kompensasi deadzone gearbox (0 = nonaktif)
+const TURN_SPEED = 16              // Kecepatan belok lembut (terkalibrasi untuk baterai 7.4V Gigo 1409L)
+const TURN_90_LEFT_MS = 420        // Durasi aktif belok kiri 90° sebelum ease-out (ms real-time)
+const TURN_90_RIGHT_MS = 420       // Durasi aktif belok kanan 90° sebelum ease-out (ms real-time)
+const MIN_MOTOR_SPEED = 6          // Kompensasi deadzone gearbox lembut (0 = nonaktif)
 
 const ACCEL_MS = 650               // Durasi ease-in dari diam ke kecepatan normal
 const DECEL_MS = 750               // Durasi ease-out dari kecepatan normal ke diam
@@ -42,10 +42,11 @@ const gate = new ServoGate(GATE_OPEN_ANGLE, GATE_CLOSE_ANGLE, GATE_STEP_DEG, tru
 let activeMove = MOVE_STOP
 let creepMode = false
 let selfTestRunning = false
-let selfTestTicksRemaining = 0
+let selfTestRemainingMs = 0
 let turn90Phase = TURN_IDLE
 let turn90Move = MOVE_STOP
-let turn90TicksRemaining = 0
+let turn90RemainingMs = 0
+let lastTickMs = input.runningTime()
 
 let lastLeftSpeed = -1
 let lastLeftDir = -1
@@ -80,7 +81,7 @@ function applyDriveMove(move: number): void {
 function clearTurn90(): void {
     turn90Phase = TURN_IDLE
     turn90Move = MOVE_STOP
-    turn90TicksRemaining = 0
+    turn90RemainingMs = 0
 }
 
 function startTurn90(move: number): boolean {
@@ -88,10 +89,10 @@ function startTurn90(move: number): boolean {
         return false
     }
     selfTestRunning = false
-    selfTestTicksRemaining = 0
+    selfTestRemainingMs = 0
     turn90Move = move
     const turnMs = move == MOVE_LEFT ? TURN_90_LEFT_MS : TURN_90_RIGHT_MS
-    turn90TicksRemaining = Math.max(1, Math.round(turnMs / LOOP_INTERVAL_MS))
+    turn90RemainingMs = Math.max(1, turnMs)
     if (!leftRamp.isMoving() && !rightRamp.isMoving()) {
         turn90Phase = TURN_ACTIVE
         activeMove = move
@@ -109,7 +110,7 @@ function stopDrive(): void {
     clearTurn90()
     activeMove = MOVE_STOP
     selfTestRunning = false
-    selfTestTicksRemaining = 0
+    selfTestRemainingMs = 0
     applyDriveMove(MOVE_STOP)
 }
 
@@ -127,18 +128,22 @@ function writeMotorsIfChanged(leftCmd: MotorCommand, rightCmd: MotorCommand): vo
 }
 
 function updateMotionTick(): void {
+    const nowMs = input.runningTime()
+    const dtMs = clampNumber(nowMs - lastTickMs, 1, 100)
+    lastTickMs = nowMs
+
     if (selfTestRunning) {
-        if (selfTestTicksRemaining > 0) {
-            selfTestTicksRemaining -= 1
+        if (selfTestRemainingMs > 0) {
+            selfTestRemainingMs -= dtMs
         }
-        if (selfTestTicksRemaining <= 0) {
+        if (selfTestRemainingMs <= 0) {
             stopDrive()
             basic.showIcon(IconNames.SmallDiamond)
         }
     }
 
-    const leftSpeed = leftRamp.step(LOOP_INTERVAL_MS)
-    const rightSpeed = rightRamp.step(LOOP_INTERVAL_MS)
+    const leftSpeed = leftRamp.step(dtMs)
+    const rightSpeed = rightRamp.step(dtMs)
     const leftCmd = mapToMotorCommand(leftSpeed, INVERT_LEFT, MIN_MOTOR_SPEED)
     const rightCmd = mapToMotorCommand(rightSpeed, INVERT_RIGHT, MIN_MOTOR_SPEED)
     writeMotorsIfChanged(leftCmd, rightCmd)
@@ -150,10 +155,10 @@ function updateMotionTick(): void {
             applyDriveMove(turn90Move)
         }
     } else if (turn90Phase == TURN_ACTIVE) {
-        if (turn90TicksRemaining > 0) {
-            turn90TicksRemaining -= 1
+        if (turn90RemainingMs > 0) {
+            turn90RemainingMs -= dtMs
         }
-        if (turn90TicksRemaining <= 0) {
+        if (turn90RemainingMs <= 0) {
             turn90Phase = TURN_FINISHING
             activeMove = MOVE_STOP
             applyDriveMove(MOVE_STOP)
@@ -187,7 +192,7 @@ function handleUartCommand(raw: string): void {
     if (cmd == "UP" || cmd == "F" || cmd == "FWD" || cmd == "FORWARD") {
         clearTurn90()
         selfTestRunning = false
-        selfTestTicksRemaining = 0
+        selfTestRemainingMs = 0
         activeMove = MOVE_FORWARD
         applyDriveMove(MOVE_FORWARD)
         basic.showArrow(ArrowNames.North)
@@ -195,7 +200,7 @@ function handleUartCommand(raw: string): void {
     } else if (cmd == "DOWN" || cmd == "BACK" || cmd == "BACKWARD" || cmd == "REV") {
         clearTurn90()
         selfTestRunning = false
-        selfTestTicksRemaining = 0
+        selfTestRemainingMs = 0
         activeMove = MOVE_BACKWARD
         applyDriveMove(MOVE_BACKWARD)
         basic.showArrow(ArrowNames.South)
@@ -258,7 +263,7 @@ control.onEvent(EventBusSource.MES_DPAD_CONTROLLER_ID, EventBusValue.MICROBIT_EV
     if (evt == EventBusValue.MES_DPAD_BUTTON_A_DOWN) {
         clearTurn90()
         selfTestRunning = false
-        selfTestTicksRemaining = 0
+        selfTestRemainingMs = 0
         activeMove = MOVE_FORWARD
         applyDriveMove(MOVE_FORWARD)
         basic.showArrow(ArrowNames.North)
@@ -270,7 +275,7 @@ control.onEvent(EventBusSource.MES_DPAD_CONTROLLER_ID, EventBusValue.MICROBIT_EV
     } else if (evt == EventBusValue.MES_DPAD_BUTTON_B_DOWN) {
         clearTurn90()
         selfTestRunning = false
-        selfTestTicksRemaining = 0
+        selfTestRemainingMs = 0
         activeMove = MOVE_BACKWARD
         applyDriveMove(MOVE_BACKWARD)
         basic.showArrow(ArrowNames.South)
@@ -316,7 +321,7 @@ input.onButtonPressed(Button.B, function () {
     }
     clearTurn90()
     selfTestRunning = true
-    selfTestTicksRemaining = Math.round((ACCEL_MS + SELF_TEST_HOLD_MS) / LOOP_INTERVAL_MS)
+    selfTestRemainingMs = ACCEL_MS + SELF_TEST_HOLD_MS
     activeMove = MOVE_FORWARD
     applyDriveMove(MOVE_FORWARD)
     basic.showArrow(ArrowNames.North)

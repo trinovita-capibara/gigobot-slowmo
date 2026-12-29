@@ -16,6 +16,7 @@ function createHarness() {
     let btDisconnectedHandler = null;
     let foreverHandler = null;
     let currentEventValue = 0;
+    let nowMs = 0;
     let uartStarted = false;
     let uartHandler = null;
     let uartDelim = null;
@@ -131,6 +132,9 @@ function createHarness() {
         input: {
             onButtonPressed(btn, handler) {
                 buttonHandlers[btn] = handler;
+            },
+            runningTime() {
+                return nowMs;
             }
         }
     };
@@ -141,9 +145,12 @@ function createHarness() {
     vm.runInContext(stripTypeScriptTypes(motionTs), context, { filename: "motion.ts" });
     vm.runInContext(stripTypeScriptTypes(mainTs), context, { filename: "main.ts" });
 
-    function tick(count = 1) {
+    function tick(count = 1, stepMs = 20) {
         assert.ok(typeof foreverHandler === "function", "expected basic.forever handler to be registered");
-        for (let i = 0; i < count; i++) foreverHandler();
+        for (let i = 0; i < count; i++) {
+            nowMs += stepMs;
+            foreverHandler();
+        }
     }
 
     function sendDpad(evtVal) {
@@ -186,6 +193,7 @@ function createHarness() {
         uartWrites,
         isUartStarted: () => uartStarted,
         getUartDelim: () => uartDelim,
+        now: () => nowMs,
         tick,
         sendDpad,
         sendUart,
@@ -260,7 +268,7 @@ describe("robot controller", () => {
         h.tick(2);
         h.sendDpad(h.EventBusValue.MES_DPAD_BUTTON_C_UP);
 
-        h.tick(20);
+        h.tick(15);
         assert.equal(h.lastMotor(h.MotorChannel.MotorC).direction, 0);
         assert.equal(h.lastMotor(h.MotorChannel.MotorD).direction, 0);
         assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0, "expected left turn to continue after immediate C_UP");
@@ -276,7 +284,7 @@ describe("robot controller", () => {
         h.sendDpad(h.EventBusValue.MES_DPAD_BUTTON_D_DOWN);
         h.tick(2);
         h.sendDpad(h.EventBusValue.MES_DPAD_BUTTON_D_UP);
-        h.tick(20);
+        h.tick(15);
         assert.equal(h.lastMotor(h.MotorChannel.MotorC).direction, 1);
         assert.equal(h.lastMotor(h.MotorChannel.MotorD).direction, 1);
         assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0);
@@ -420,7 +428,7 @@ describe("BLE UART gamepad controller", () => {
         h.sendUart("STOP");
         assert.equal(h.uartWrites[h.uartWrites.length - 1], "OK:STOP");
 
-        h.tick(20);
+        h.tick(15);
         assert.equal(h.lastMotor(h.MotorChannel.MotorC).direction, 0);
         assert.equal(h.lastMotor(h.MotorChannel.MotorD).direction, 0);
         assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0, "expected LEFT 90 turn to keep running after STOP release");
@@ -437,13 +445,44 @@ describe("BLE UART gamepad controller", () => {
 
         h.sendUart("RIGHT");
         assert.equal(h.uartWrites[h.uartWrites.length - 1], "OK:RIGHT");
-        h.tick(20);
+        h.tick(15);
         assert.equal(h.lastMotor(h.MotorChannel.MotorC).direction, 1);
         assert.equal(h.lastMotor(h.MotorChannel.MotorD).direction, 1);
         assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0);
         h.tick(75);
         assert.equal(h.lastMotor(h.MotorChannel.MotorC).speed, 0, "expected RIGHT 90 turn to auto-stop at 0");
         assert.equal(h.lastMotor(h.MotorChannel.MotorD).speed, 0);
+    });
+
+    it("keeps 90-degree turn duration locked to real wall-clock ms even when loop interval jitters to 35ms", () => {
+        function measureTurn(stepMs) {
+            const h = createHarness();
+            h.sendUart("LEFT");
+            let sawMove = false;
+            let peakSpeed = 0;
+            let finishedAt = -1;
+            for (let i = 0; i < 200; i++) {
+                h.tick(1, stepMs);
+                const spd = h.lastMotor(h.MotorChannel.MotorC).speed;
+                if (spd > peakSpeed) peakSpeed = spd;
+                if (spd > 0) {
+                    sawMove = true;
+                } else if (sawMove && spd === 0) {
+                    finishedAt = h.now();
+                    break;
+                }
+            }
+            return { finishedAt, peakSpeed };
+        }
+
+        const r20 = measureTurn(20);
+        const r35 = measureTurn(35);
+        assert.ok(r20.peakSpeed > 0 && r20.peakSpeed <= 24, `expected gentle peak turn speed <= 24, got ${r20.peakSpeed}`);
+        assert.ok(r20.finishedAt >= 650 && r20.finishedAt <= 850, `expected real-time 90 turn 650..850ms, got ${r20.finishedAt}`);
+        assert.ok(
+            Math.abs(r35.finishedAt - r20.finishedAt) <= 60,
+            `expected wall-clock invariance under 35ms jitter, got ${r20.finishedAt}ms vs ${r35.finishedAt}ms`
+        );
     });
 
     it("settles to zero before starting a 90-degree LEFT turn when triggered while cruising forward", () => {

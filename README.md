@@ -83,9 +83,9 @@ Semua konstanta ada di bagian atas [main.ts](main.ts):
 | `INVERT_LEFT` / `INVERT_RIGHT` | `false` / `true` | Balik arah putar roda jika maju malah mundur |
 | `NORMAL_SPEED` | `40` | Kecepatan jelajah normal (`0–100`) |
 | `CREEP_SPEED` | `25` | Kecepatan mode ultra-pelan saat membawa blok |
-| `TURN_SPEED` | `26` | Kecepatan belok di tempat |
-| `TURN_90_LEFT_MS` / `TURN_90_RIGHT_MS` | `900` / `900` | Durasi aktif belok kiri/kanan 90° (ms). Kurang dari 90° → naikkan; lebih dari 90° → turunkan. Tombol `D` / `4` untuk batal darurat. |
-| `MIN_MOTOR_SPEED` | `12` | Kompensasi *deadzone* gearbox (`0` = nonaktif) |
+| `TURN_SPEED` | `16` | Kecepatan belok di tempat (terkalibrasi untuk baterai 7.4V Gigo 1409L) |
+| `TURN_90_LEFT_MS` / `TURN_90_RIGHT_MS` | `420` / `420` | Durasi aktif belok kiri/kanan 90° dalam **ms real-time** (`input.runningTime()`). Kurang dari 90° → naikkan; lebih dari 90° → turunkan. Tombol `D` / `4` untuk batal darurat. |
+| `MIN_MOTOR_SPEED` | `6` | Kompensasi *deadzone* gearbox lembut (`0` = nonaktif) |
 | `ACCEL_MS` / `DECEL_MS` | `650` / `750` | Durasi *ease-in* dan *ease-out* (ms) |
 | `GATE_OPEN_ANGLE` / `GATE_CLOSE_ANGLE` | `90` / `10` | Sudut buka/tutup servo palang (`0–180°`) |
 | `GATE_STEP_DEG` | `3` | Besar langkah sudut servo per `20 ms` |
