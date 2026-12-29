@@ -13,8 +13,8 @@ Dilengkapi:
 
 | Komponen | Port Kontroler | Pin micro:bit | Keterangan |
 | --- | --- | --- | --- |
-| Motor roda kiri (`1409-0207B`) | **Port C** | `P14` (PWM), `P15` (arah) | `MotorChannel.MotorC` |
-| Motor roda kanan (`1409-0207B`) | **Port D** | `P16` (PWM), `P0` (arah) | `MotorChannel.MotorD` (`INVERT_RIGHT = true`) |
+| Motor roda kiri (`1409-0207B`) | **Port D** | `P16` (PWM), `P0` (arah) | `MotorChannel.MotorD` (`INVERT_LEFT = true`) |
+| Motor roda kanan (`1409-0207B`) | **Port C** | `P14` (PWM), `P15` (arah) | `MotorChannel.MotorC` (`INVERT_RIGHT = false`) |
 | Servo palang biru (SG90 180°) | **GPIO1** | `P1` | `AnalogPin.P1` (Port A tidak dipakai) |
 
 > **Penting:** Jangan tambahkan blok suara (`music.*`) karena **Port D** menggunakan pin **`P0`** sebagai jalur arah motor.
@@ -80,7 +80,7 @@ Semua konstanta ada di bagian atas [main.ts](main.ts):
 
 | Konstanta | Default | Fungsi |
 | --- | --- | --- |
-| `INVERT_LEFT` / `INVERT_RIGHT` | `false` / `true` | Balik arah putar roda jika maju malah mundur |
+| `INVERT_LEFT` / `INVERT_RIGHT` | `true` / `false` | Balik arah putar roda jika maju malah mundur |
 | `NORMAL_SPEED` | `40` | Kecepatan jelajah normal (`0–100`) |
 | `CREEP_SPEED` | `25` | Kecepatan mode ultra-pelan saat membawa blok |
 | `TURN_SPEED` | `16` | Kecepatan belok di tempat (terkalibrasi untuk baterai 7.4V Gigo 1409L) |

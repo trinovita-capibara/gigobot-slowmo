@@ -269,8 +269,8 @@ describe("robot controller", () => {
         h.sendDpad(h.EventBusValue.MES_DPAD_BUTTON_C_UP);
 
         h.tick(15);
-        assert.equal(h.lastMotor(h.MotorChannel.MotorC).direction, 0);
-        assert.equal(h.lastMotor(h.MotorChannel.MotorD).direction, 0);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorC).direction, 1);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorD).direction, 1);
         assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0, "expected left turn to continue after immediate C_UP");
 
         // Repeat left press mid-turn must be ignored
@@ -285,8 +285,8 @@ describe("robot controller", () => {
         h.tick(2);
         h.sendDpad(h.EventBusValue.MES_DPAD_BUTTON_D_UP);
         h.tick(15);
-        assert.equal(h.lastMotor(h.MotorChannel.MotorC).direction, 1);
-        assert.equal(h.lastMotor(h.MotorChannel.MotorD).direction, 1);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorC).direction, 0);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorD).direction, 0);
         assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0);
         h.tick(75);
         assert.equal(h.lastMotor(h.MotorChannel.MotorC).speed, 0, "expected 90-degree right turn to ease back to 0 automatically");
@@ -429,8 +429,8 @@ describe("BLE UART gamepad controller", () => {
         assert.equal(h.uartWrites[h.uartWrites.length - 1], "OK:STOP");
 
         h.tick(15);
-        assert.equal(h.lastMotor(h.MotorChannel.MotorC).direction, 0);
-        assert.equal(h.lastMotor(h.MotorChannel.MotorD).direction, 0);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorC).direction, 1);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorD).direction, 1);
         assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0, "expected LEFT 90 turn to keep running after STOP release");
 
         h.sendUart("LEFT");
@@ -446,8 +446,8 @@ describe("BLE UART gamepad controller", () => {
         h.sendUart("RIGHT");
         assert.equal(h.uartWrites[h.uartWrites.length - 1], "OK:RIGHT");
         h.tick(15);
-        assert.equal(h.lastMotor(h.MotorChannel.MotorC).direction, 1);
-        assert.equal(h.lastMotor(h.MotorChannel.MotorD).direction, 1);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorC).direction, 0);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorD).direction, 0);
         assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0);
         h.tick(75);
         assert.equal(h.lastMotor(h.MotorChannel.MotorC).speed, 0, "expected RIGHT 90 turn to auto-stop at 0");
@@ -497,9 +497,9 @@ describe("BLE UART gamepad controller", () => {
         assert.equal(h.uartWrites[h.uartWrites.length - 1], "OK:LEFT");
         h.tick(150);
 
-        const leftSlice = h.motorCalls.slice(startIdx).filter((c) => c.channel === h.MotorChannel.MotorC);
+        const leftSlice = h.motorCalls.slice(startIdx).filter((c) => c.channel === h.MotorChannel.MotorD);
         const zeroIdx = leftSlice.findIndex((c) => c.speed === 0);
-        const turnIdx = leftSlice.findIndex((c) => c.speed > 0 && c.direction === 0);
+        const turnIdx = leftSlice.findIndex((c) => c.speed > 0 && c.direction === 1);
         assert.ok(zeroIdx >= 0, "expected robot to settle to speed=0 before starting 90-degree turn");
         assert.ok(turnIdx > zeroIdx, "expected left turn direction only after reaching speed=0");
         assert.equal(h.lastMotor(h.MotorChannel.MotorC).speed, 0, "expected auto-stop after 90-degree turn");

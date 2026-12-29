@@ -1,8 +1,8 @@
 // === KONFIGURASI TUNING ROBOT (ubah di sini saat uji lapangan) ===
-const LEFT_MOTOR = MotorChannel.MotorC
-const RIGHT_MOTOR = MotorChannel.MotorD
-const INVERT_LEFT = false
-const INVERT_RIGHT = true          // Roda kanan terpasang berlawanan arah fisik
+const LEFT_MOTOR = MotorChannel.MotorD
+const RIGHT_MOTOR = MotorChannel.MotorC
+const INVERT_LEFT = true           // Roda kiri (Port D) terpasang berlawanan arah fisik
+const INVERT_RIGHT = false         // Roda kanan (Port C)
 
 const NORMAL_SPEED = 40            // Kecepatan jelajah pelan (0-100)
 const CREEP_SPEED = 25             // Mode ultra-pelan saat bawa blok jamur/pohon
