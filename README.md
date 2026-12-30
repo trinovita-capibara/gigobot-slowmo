@@ -39,13 +39,13 @@ Aplikasi **Gamepad for micro:bit** (JM Digital Lab) mengirim perintah teks UTF-8
 | --- | --- | --- |
 | D-Pad Atas | `UP` (`F` / `FWD` / `FORWARD`) | Maju pelan (*ease-in*) |
 | D-Pad Bawah | `DOWN` (`BACK` / `BACKWARD` / `REV`) | Mundur pelan (*ease-in*) |
-| D-Pad Kiri | `LEFT` | Belok kiri **90° otomatis** (1× proses, ease-in/ease-out) |
-| D-Pad Kanan | `RIGHT` | Belok kanan **90° otomatis** (1× proses, ease-in/ease-out) |
-| Lepas D-Pad | `STOP` (`S` / `0` / `RELEASE`) | Berhenti halus (*ease-out* ke `0`) — tidak membatalkan belok 90° yang sedang jalan |
+| D-Pad Kiri | `LEFT` | Belok kiri lembut (tahan = *ease-in*, lepas = *ease-out* berhenti di sudut saat tombol dilepas) |
+| D-Pad Kanan | `RIGHT` | Belok kanan lembut (tahan = *ease-in*, lepas = *ease-out* berhenti di sudut saat tombol dilepas) |
+| Lepas D-Pad | `STOP` (`S` / `0` / `RELEASE`) | Berhenti halus (*ease-out* ke `0`) |
 | Tombol `A` / `L` | `A` / `L` (`OPEN`) | Buka palang servo (`90°`) |
 | Tombol `B` / `R` | `B` / `R` (`CLOSE`) | Tutup palang servo (`10°`) |
 | Tombol `C` | `C` (`SPEED`) | Ganti mode kecepatan (**Pelan** `40` ↔ **Ultra-Pelan** `25`) |
-| Tombol `D` | `D` | Stop halus / batal darurat belok 90° (*ease-out* ke `0`) |
+| Tombol `D` | `D` | Stop halus (*ease-out* ke `0`) |
 
 ### 2. Aplikasi BLE Gamepad Event Service (`MES_DPAD_CONTROLLER_ID`)
 Tetap didukung untuk aplikasi seperti **Micro:bit Blue**, **Bitty Controller**, atau **Kitronik Move**:
@@ -54,12 +54,12 @@ Tetap didukung untuk aplikasi seperti **Micro:bit Blue**, **Bitty Controller**, 
 | --- | --- | --- |
 | D-Pad Atas (`A`) | Tahan / Lepas | Maju pelan (*ease-in* / *ease-out*) |
 | D-Pad Bawah (`B`) | Tahan / Lepas | Mundur pelan (*ease-in* / *ease-out*) |
-| D-Pad Kiri (`C`) | Tekan | Belok kiri **90° otomatis** (1× proses, ease-in/ease-out) |
-| D-Pad Kanan (`D`) | Tekan | Belok kanan **90° otomatis** (1× proses, ease-in/ease-out) |
+| D-Pad Kiri (`C`) | Tahan / Lepas | Belok kiri lembut (*ease-in* / *ease-out*) |
+| D-Pad Kanan (`D`) | Tahan / Lepas | Belok kanan lembut (*ease-in* / *ease-out*) |
 | Tombol `1` | Tekan | Buka palang servo (`90°`) |
 | Tombol `2` | Tekan | Tutup palang servo (`10°`) |
 | Tombol `3` | Tekan | Ganti mode kecepatan (**Pelan** `40` ↔ **Ultra-Pelan** `25`) |
-| Tombol `4` | Tekan | Stop halus / batal darurat belok 90° (*ease-out* ke `0`) |
+| Tombol `4` | Tekan | Stop halus (*ease-out* ke `0`) |
 
 ### Indikator LED 5×5 micro:bit
 - **Wajik kecil** saat nyala: siap / belum terkoneksi.
@@ -84,9 +84,8 @@ Semua konstanta ada di bagian atas [main.ts](main.ts):
 | `NORMAL_SPEED` | `40` | Kecepatan jelajah normal (`0–100`) |
 | `CREEP_SPEED` | `25` | Kecepatan mode ultra-pelan saat membawa blok |
 | `TURN_SPEED` | `16` | Kecepatan belok di tempat (terkalibrasi untuk baterai 7.4V Gigo 1409L) |
-| `TURN_90_LEFT_MS` / `TURN_90_RIGHT_MS` | `420` / `420` | Durasi aktif belok kiri/kanan 90° dalam **ms real-time** (`input.runningTime()`). Kurang dari 90° → naikkan; lebih dari 90° → turunkan. Tombol `D` / `4` untuk batal darurat. |
 | `MIN_MOTOR_SPEED` | `6` | Kompensasi *deadzone* gearbox lembut (`0` = nonaktif) |
-| `ACCEL_MS` / `DECEL_MS` | `650` / `750` | Durasi *ease-in* dan *ease-out* (ms) |
+| `ACCEL_MS` / `DECEL_MS` | `650` / `750` | Durasi *ease-in* dan *ease-out* dalam **ms real-time** (`input.runningTime()`) |
 | `GATE_OPEN_ANGLE` / `GATE_CLOSE_ANGLE` | `90` / `10` | Sudut buka/tutup servo palang (`0–180°`) |
 | `GATE_STEP_DEG` | `3` | Besar langkah sudut servo per `20 ms` |
 

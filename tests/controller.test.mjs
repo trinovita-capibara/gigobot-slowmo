@@ -262,34 +262,58 @@ describe("robot controller", () => {
         assert.equal(h.lastMotor(h.MotorChannel.MotorD).speed, 0);
     });
 
-    it("performs one-shot 90-degree turn on D-Pad Left/Right even after immediate release and ignores repeat presses until finished", () => {
+    it("eases in on D-Pad Left/Right press and eases out to 0 upon release", () => {
         const h = createHarness();
         h.sendDpad(h.EventBusValue.MES_DPAD_BUTTON_C_DOWN);
-        h.tick(2);
-        h.sendDpad(h.EventBusValue.MES_DPAD_BUTTON_C_UP);
-
         h.tick(15);
         assert.equal(h.lastMotor(h.MotorChannel.MotorC).direction, 1);
         assert.equal(h.lastMotor(h.MotorChannel.MotorD).direction, 1);
-        assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0, "expected left turn to continue after immediate C_UP");
+        const leftSpeed = h.lastMotor(h.MotorChannel.MotorC).speed;
+        assert.ok(leftSpeed > 0 && leftSpeed <= 24, `expected gentle left turn speed <= 24, got ${leftSpeed}`);
 
-        // Repeat left press mid-turn must be ignored
-        h.sendDpad(h.EventBusValue.MES_DPAD_BUTTON_C_DOWN);
-        h.tick(75);
-        assert.equal(h.lastMotor(h.MotorChannel.MotorC).speed, 0, "expected 90-degree left turn to ease back to 0 automatically");
+        // Keep holding beyond old 90-degree duration: must stay turning
+        h.tick(40);
+        assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0, "expected left turn to keep running while held");
+
+        // Release: eases out smoothly to 0
+        h.sendDpad(h.EventBusValue.MES_DPAD_BUTTON_C_UP);
+        h.tick(5);
+        assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0, "expected gradual ease-out after C_UP");
+        h.tick(25);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorC).speed, 0);
         assert.equal(h.lastMotor(h.MotorChannel.MotorD).speed, 0);
         assert.equal(h.iconCalls[h.iconCalls.length - 1], h.IconNames.Yes);
 
-        // Subsequent right turn after returning to idle works cleanly
+        // Right turn hold + release
         h.sendDpad(h.EventBusValue.MES_DPAD_BUTTON_D_DOWN);
-        h.tick(2);
-        h.sendDpad(h.EventBusValue.MES_DPAD_BUTTON_D_UP);
         h.tick(15);
         assert.equal(h.lastMotor(h.MotorChannel.MotorC).direction, 0);
         assert.equal(h.lastMotor(h.MotorChannel.MotorD).direction, 0);
         assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0);
-        h.tick(75);
-        assert.equal(h.lastMotor(h.MotorChannel.MotorC).speed, 0, "expected 90-degree right turn to ease back to 0 automatically");
+        h.sendDpad(h.EventBusValue.MES_DPAD_BUTTON_D_UP);
+        h.tick(5);
+        assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0, "expected gradual ease-out after D_UP");
+        h.tick(25);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorC).speed, 0);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorD).speed, 0);
+
+        // Overlapping C_DOWN -> D_DOWN -> stale C_UP reverses smoothly through 0 and keeps turning right until D_UP
+        h.sendDpad(h.EventBusValue.MES_DPAD_BUTTON_C_DOWN);
+        h.tick(20);
+        const startIdx = h.motorCalls.length;
+        h.sendDpad(h.EventBusValue.MES_DPAD_BUTTON_D_DOWN);
+        h.sendDpad(h.EventBusValue.MES_DPAD_BUTTON_C_UP);
+        h.tick(60);
+        const slice = h.motorCalls.slice(startIdx).filter((c) => c.channel === h.MotorChannel.MotorC);
+        const zeroIdx = slice.findIndex((c) => c.speed === 0);
+        const rightIdx = slice.findIndex((c) => c.speed > 0 && c.direction === 0);
+        assert.ok(zeroIdx >= 0 && rightIdx > zeroIdx, "expected reversal through 0 into right turn");
+        assert.equal(h.lastMotor(h.MotorChannel.MotorC).direction, 0);
+        assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0, "expected stale C_UP not to cancel right turn");
+
+        h.sendDpad(h.EventBusValue.MES_DPAD_BUTTON_D_UP);
+        h.tick(30);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorC).speed, 0);
         assert.equal(h.lastMotor(h.MotorChannel.MotorD).speed, 0);
     });
 
@@ -421,25 +445,26 @@ describe("BLE UART gamepad controller", () => {
         assert.equal(h.lastMotor(h.MotorChannel.MotorD).speed, 0);
     });
 
-    it("completes one-shot 90-degree UART LEFT/RIGHT turn after immediate STOP and replies BUSY on repeats", () => {
+    it("eases in on UART LEFT/RIGHT and eases out smoothly to 0 immediately when STOP is received", () => {
         const h = createHarness();
         h.sendUart("LEFT");
         assert.equal(h.uartWrites[h.uartWrites.length - 1], "OK:LEFT");
-        h.sendUart("STOP");
-        assert.equal(h.uartWrites[h.uartWrites.length - 1], "OK:STOP");
-
         h.tick(15);
         assert.equal(h.lastMotor(h.MotorChannel.MotorC).direction, 1);
         assert.equal(h.lastMotor(h.MotorChannel.MotorD).direction, 1);
-        assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0, "expected LEFT 90 turn to keep running after STOP release");
+        const leftSpeed = h.lastMotor(h.MotorChannel.MotorC).speed;
+        assert.ok(leftSpeed > 0 && leftSpeed <= 24, `expected gentle left turn speed <= 24, got ${leftSpeed}`);
 
-        h.sendUart("LEFT");
-        assert.equal(h.uartWrites[h.uartWrites.length - 1], "BUSY:LEFT");
-        h.sendUart("RIGHT");
-        assert.equal(h.uartWrites[h.uartWrites.length - 1], "BUSY:RIGHT");
+        // Stays turning across 60 ticks without auto-stopping
+        h.tick(45);
+        assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0, "expected LEFT turn to stay active until STOP");
 
-        h.tick(75);
-        assert.equal(h.lastMotor(h.MotorChannel.MotorC).speed, 0, "expected LEFT 90 turn to auto-stop at 0");
+        h.sendUart("STOP");
+        assert.equal(h.uartWrites[h.uartWrites.length - 1], "OK:STOP");
+        h.tick(5);
+        assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0, "expected gradual ease-out on STOP");
+        h.tick(25);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorC).speed, 0);
         assert.equal(h.lastMotor(h.MotorChannel.MotorD).speed, 0);
         assert.equal(h.iconCalls[h.iconCalls.length - 1], h.IconNames.Yes);
 
@@ -449,64 +474,67 @@ describe("BLE UART gamepad controller", () => {
         assert.equal(h.lastMotor(h.MotorChannel.MotorC).direction, 0);
         assert.equal(h.lastMotor(h.MotorChannel.MotorD).direction, 0);
         assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0);
-        h.tick(75);
-        assert.equal(h.lastMotor(h.MotorChannel.MotorC).speed, 0, "expected RIGHT 90 turn to auto-stop at 0");
+        h.tick(45);
+        assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0, "expected RIGHT turn to stay active until STOP");
+
+        h.sendUart("STOP");
+        assert.equal(h.uartWrites[h.uartWrites.length - 1], "OK:STOP");
+        h.tick(5);
+        assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0, "expected gradual ease-out on STOP");
+        h.tick(25);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorC).speed, 0);
         assert.equal(h.lastMotor(h.MotorChannel.MotorD).speed, 0);
     });
 
-    it("keeps 90-degree turn duration locked to real wall-clock ms even when loop interval jitters to 35ms", () => {
-        function measureTurn(stepMs) {
+    it("passes smoothly through speed=0 when reversing LEFT to RIGHT via UART", () => {
+        const h = createHarness();
+        h.sendUart("LEFT");
+        h.tick(25);
+        assert.equal(h.lastMotor(h.MotorChannel.MotorC).direction, 1);
+
+        const startIdx = h.motorCalls.length;
+        h.sendUart("RIGHT");
+        assert.equal(h.uartWrites[h.uartWrites.length - 1], "OK:RIGHT");
+        h.tick(60);
+
+        const slice = h.motorCalls.slice(startIdx).filter((c) => c.channel === h.MotorChannel.MotorC);
+        const zeroIdx = slice.findIndex((c) => c.speed === 0);
+        const rightIdx = slice.findIndex((c) => c.speed > 0 && c.direction === 0);
+        assert.ok(zeroIdx >= 0, "expected speed=0 call during LEFT->RIGHT reversal");
+        assert.ok(rightIdx > zeroIdx, "expected RIGHT direction only after passing through speed=0");
+        assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0);
+    });
+
+    it("uses real wall-clock input.runningTime() for ease-in/ease-out under 35ms loop jitter", () => {
+        function measureEaseOut(stepMs) {
             const h = createHarness();
             h.sendUart("LEFT");
-            let sawMove = false;
-            let peakSpeed = 0;
-            let finishedAt = -1;
-            for (let i = 0; i < 200; i++) {
+            while (h.now() < 400) {
                 h.tick(1, stepMs);
-                const spd = h.lastMotor(h.MotorChannel.MotorC).speed;
-                if (spd > peakSpeed) peakSpeed = spd;
-                if (spd > 0) {
-                    sawMove = true;
-                } else if (sawMove && spd === 0) {
+            }
+            const stopAt = h.now();
+            h.sendUart("STOP");
+            let finishedAt = -1;
+            for (let i = 0; i < 100; i++) {
+                h.tick(1, stepMs);
+                if (h.lastMotor(h.MotorChannel.MotorC).speed === 0) {
                     finishedAt = h.now();
                     break;
                 }
             }
-            return { finishedAt, peakSpeed };
+            return finishedAt - stopAt;
         }
 
-        const r20 = measureTurn(20);
-        const r35 = measureTurn(35);
-        assert.ok(r20.peakSpeed > 0 && r20.peakSpeed <= 24, `expected gentle peak turn speed <= 24, got ${r20.peakSpeed}`);
-        assert.ok(r20.finishedAt >= 650 && r20.finishedAt <= 850, `expected real-time 90 turn 650..850ms, got ${r20.finishedAt}`);
+        const decel20 = measureEaseOut(20);
+        const decel35 = measureEaseOut(35);
+        assert.ok(decel20 > 100 && decel20 < 600, `expected reasonable ease-out ms, got ${decel20}`);
         assert.ok(
-            Math.abs(r35.finishedAt - r20.finishedAt) <= 60,
-            `expected wall-clock invariance under 35ms jitter, got ${r20.finishedAt}ms vs ${r35.finishedAt}ms`
+            Math.abs(decel35 - decel20) <= 70,
+            `expected wall-clock invariance under 35ms jitter, got ${decel20}ms vs ${decel35}ms`
         );
     });
 
-    it("settles to zero before starting a 90-degree LEFT turn when triggered while cruising forward", () => {
-        const h = createHarness();
-        h.sendUart("UP");
-        h.tick(35);
-        assert.equal(h.lastMotor(h.MotorChannel.MotorC).direction, 1);
-        assert.ok(h.lastMotor(h.MotorChannel.MotorC).speed > 0);
-
-        const startIdx = h.motorCalls.length;
-        h.sendUart("LEFT");
-        assert.equal(h.uartWrites[h.uartWrites.length - 1], "OK:LEFT");
-        h.tick(150);
-
-        const leftSlice = h.motorCalls.slice(startIdx).filter((c) => c.channel === h.MotorChannel.MotorD);
-        const zeroIdx = leftSlice.findIndex((c) => c.speed === 0);
-        const turnIdx = leftSlice.findIndex((c) => c.speed > 0 && c.direction === 1);
-        assert.ok(zeroIdx >= 0, "expected robot to settle to speed=0 before starting 90-degree turn");
-        assert.ok(turnIdx > zeroIdx, "expected left turn direction only after reaching speed=0");
-        assert.equal(h.lastMotor(h.MotorChannel.MotorC).speed, 0, "expected auto-stop after 90-degree turn");
-        assert.equal(h.lastMotor(h.MotorChannel.MotorD).speed, 0);
-    });
-
-    it("allows emergency cancel of active 90-degree turn via UART D and Bluetooth disconnect", () => {
+    it("cancels active turn and eases smoothly to 0 on UART D and Bluetooth disconnect", () => {
         const h1 = createHarness();
         h1.sendUart("LEFT");
         h1.tick(10);
@@ -514,17 +542,18 @@ describe("BLE UART gamepad controller", () => {
         h1.sendUart("D");
         assert.equal(h1.uartWrites[h1.uartWrites.length - 1], "OK:D");
         h1.tick(35);
-        assert.equal(h1.lastMotor(h1.MotorChannel.MotorC).speed, 0, "expected UART D to cancel turn and ease to 0");
+        assert.equal(h1.lastMotor(h1.MotorChannel.MotorC).speed, 0);
         assert.equal(h1.lastMotor(h1.MotorChannel.MotorD).speed, 0);
 
         const h2 = createHarness();
         h2.connectBt();
-        h2.sendUart("RIGHT");
+        h2.sendUart("LEFT");
         h2.tick(10);
         assert.ok(h2.lastMotor(h2.MotorChannel.MotorC).speed > 0);
         h2.disconnectBt();
+        assert.equal(h2.iconCalls[h2.iconCalls.length - 1], h2.IconNames.No);
         h2.tick(35);
-        assert.equal(h2.lastMotor(h2.MotorChannel.MotorC).speed, 0, "expected disconnect to cancel turn and ease to 0");
+        assert.equal(h2.lastMotor(h2.MotorChannel.MotorC).speed, 0);
         assert.equal(h2.lastMotor(h2.MotorChannel.MotorD).speed, 0);
     });
 
